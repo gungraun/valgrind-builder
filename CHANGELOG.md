@@ -15,6 +15,12 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [3.28.1-1] - 2026-12-14
+
+### Changed
+
+- Bump valgrind version 3.28.0 -> 3.28.1
+
 ## [3.28.0-1] - 2026-11-24
 
 ### Added
