@@ -33,7 +33,14 @@ build_tool() {
   tarball="$1-$2.tar.gz"
 
   cd "${BUILD_DIR}"
-  curl -fsSL --retry 3 -o "${tarball}" "https://ftp.gnu.org/gnu/$1/${tarball}"
+  # ftpmirror.gnu.org redirects to a nearby mirror; fall back to the main
+  # server. The SHA-256 check below verifies whichever answered.
+  for url in "https://ftpmirror.gnu.org/gnu/$1/${tarball}" \
+    "https://ftp.gnu.org/gnu/$1/${tarball}"; do
+    if curl -fsSL --retry 3 --connect-timeout 30 -o "${tarball}" "${url}"; then
+      break
+    fi
+  done
   echo "$3  ${tarball}" | shasum -a 256 -c -
 
   tar xzf "${tarball}"
