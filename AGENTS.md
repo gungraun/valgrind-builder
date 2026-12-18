@@ -1,20 +1,29 @@
-<!-- spell-checker: ignore cachegrind destdir gungraun lbzip libc libexec memcheck realpath shellcheck sourceware -->
+<!-- spell-checker: ignore Brunner lbmacos cachegrind destdir gungraun lbzip libc libexec memcheck realpath shellcheck sourceware -->
 
 # AGENTS.md
 
 ## Project Overview
 
-`valgrind-builder` builds minimal, prebuilt Valgrind `x86_64` tarballs for GitHub
+`valgrind-builder` builds minimal, prebuilt Valgrind tarballs for GitHub
 Actions CI and [`gungraun/setup-gungraun`](https://github.com/gungraun/setup-gungraun).
-It targets Ubuntu and FreeBSD only (Valgrind is \*nix-only) and retains up to the
+It targets Ubuntu and FreeBSD (`x86_64`) and macOS (`aarch64` and `x86_64`)
+only (Valgrind is \*nix-only). Ubuntu and FreeBSD retain up to the
 **5 most recent major/minor Valgrind series** (multiple patch releases in the same
-series count as one series).
+series count as one series). macOS builds a single pinned commit of the
+[LouisBrunner/valgrind-macos](https://github.com/LouisBrunner/valgrind-macos)
+fork per release, because upstream Valgrind supports neither recent macOS nor
+arm64; the 5-series cap doesn't apply to macOS.
 
 ### Repository Layout
 
 - `build_valgrind.sh` — POSIX `/bin/sh` script that downloads Valgrind, verifies
   its SHA-512 checksum, runs `./autogen.sh` and `./configure`, and compiles
   Valgrind. Does **not** install or archive.
+- `build_valgrind_macos.sh` — POSIX `/bin/sh` script for macOS (args
+  `<label-version> <fork-sha>`). Builds pinned GNU m4, autoconf and automake
+  (SHA-256 verified) into `build/tools`, shallow-fetches the pinned fork commit
+  into `build/valgrind-<label-version>`, runs `./autogen.sh`, `./configure` and
+  compiles. Does **not** install or archive. No Homebrew.
 - `prepare.sh` — Ubuntu/Debian prerequisite installer used by Linux CI jobs.
   FreeBSD prerequisites are installed inline via `pkg` in the workflows.
 - `.github/workflows/build_and_test.yml` — CI verification on push (`main`,
@@ -57,13 +66,19 @@ Build gotchas:
   `valgrind --tool=memcheck ls -la` (requires `libc6-dbg` on Debian/Ubuntu) in
   CI or an isolated container.
 
+### macOS Build
+
+`build_valgrind_macos.sh` only runs on macOS; the `build_macos` CI jobs on
+`macos-26` and `macos-26-intel` are the only way to verify it. They install to
+`/usr/local` and smoke-test `memcheck` and `cachegrind`.
+
 ### Linting and Validation
 
 Run these after editing scripts or Markdown:
 
 ```sh
-sh -n build_valgrind.sh prepare.sh
-shellcheck build_valgrind.sh prepare.sh
+sh -n build_valgrind.sh build_valgrind_macos.sh prepare.sh
+shellcheck build_valgrind.sh build_valgrind_macos.sh prepare.sh
 markdownlint *.md
 ```
 
@@ -84,6 +99,18 @@ Workflow matrices are duplicated across `build_and_test.yml`, `release.yml`, and
    version.
 4. Update the `README.md` Build table (and the Installation snippet example when
    cutting a release) and record the change in `CHANGELOG.md`.
+
+### Bumping the macOS Fork Pin
+
+1. Pick a new commit on the fork's `main` branch that passes the fork's CI and
+   look up the version it reports (`v_major_ver`, `v_minor_ver`,
+   `v_micro_ver`, `v_suffix_ver` in `configure.ac`).
+2. Update the fork SHA and the label version (the newest upstream version in
+   the Linux matrix) in **all 3 places**: the defaults in
+   `build_valgrind_macos.sh` and the `build_macos` matrix in
+   `.github/workflows/build_and_test.yml` and `.github/workflows/release.yml`.
+3. Update the `README.md` Build table and macOS table (label, full fork SHA,
+   reported `valgrind --version`) and record the full SHA in `CHANGELOG.md`.
 
 ### Adding or Removing an OS Version
 
@@ -118,9 +145,16 @@ as a stable contract:
       from `/etc/os-release`, decoupling the artifact suffix from the GitHub
       runner label) plus `.sha256`.
     - FreeBSD: `valgrind-<ver>-x86_64-freebsd-<freebsd-ver>.tar.gz` plus `.sha256`.
+    - macOS: `valgrind-<ver>_<sha8>-<arch>-macos-<major>.tar.gz` plus `.sha256`,
+      where `<ver>` is the label version, `<sha8>` the first 8 characters of the
+      fork commit, `<arch>` is `aarch64` (`uname -m` = `arm64`) or `x86_64`,
+      and `<major>` comes from `sw_vers -productVersion`. Use `_`, never `+`
+      (GitHub rewrites `+` in asset names).
 - **Tarball layout and `--prefix`**:
     - Linux configures `--enable-tls --prefix=/usr`; FreeBSD configures
-      `--enable-tls --prefix=/usr/local --enable-only64bit`.
+      `--enable-tls --prefix=/usr/local --enable-only64bit`; macOS configures
+      `--enable-tls --prefix=/usr/local` (SIP keeps the rest of `/usr`
+      read-only).
     - Archives pack `usr/` relative to `DESTDIR` so consumers extract directly to
       `/` (`sudo tar xzf <archive> -C /`).
     - If `--prefix` ever changes, update `build_valgrind.sh`, the doc-strip path

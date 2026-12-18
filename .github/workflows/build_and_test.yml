@@ -102,3 +102,32 @@ jobs:
             cd build/valgrind-"${{ matrix.valgrind }}"
             sudo gmake -j"$(sysctl -n hw.ncpu)" install
             /usr/local/bin/valgrind --tool=memcheck ls -la
+
+  build_macos:
+    name: Build artifacts
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-26
+          - macos-26-intel
+        # Keep in sync with the defaults in build_valgrind_macos.sh
+        valgrind:
+          - "3.28.1"
+        fork_sha:
+          - "3d5d572ebb82cdf3de5e77241fa0c0da2a9ddc00"
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build valgrind
+        run: ./build_valgrind_macos.sh "${{ matrix.valgrind }}" "${{ matrix.fork_sha }}"
+      - name: Install valgrind
+        run: |
+          cd build/valgrind-"${{ matrix.valgrind }}"
+          sudo make -j"$(sysctl -n hw.ncpu)" install
+      - name: Run and test valgrind
+        run: |
+          /usr/local/bin/valgrind --version
+          /usr/local/bin/valgrind --tool=memcheck ls -la
+          /usr/local/bin/valgrind --tool=cachegrind ls -la

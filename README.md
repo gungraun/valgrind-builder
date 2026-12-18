@@ -1,4 +1,4 @@
-<!-- spell-checker: ignore libc memcheck gungraun -->
+<!-- spell-checker: ignore libc memcheck gungraun lbmacos Brunner -->
 
 # valgrind-builder
 
@@ -12,6 +12,10 @@ versions up to the latest 5 major/minor versions. The builds are meant for the
 GitHub CI and kept minimal, simple and fast to install.
 
 Valgrind is a \*nix only tool, so there won't be any builds for Windows.
+
+Upstream Valgrind doesn't support recent macOS versions or Apple silicon
+(arm64). The macOS builds are therefore built from a pinned commit of the
+[LouisBrunner/valgrind-macos][valgrind-macos] fork (see [macOS](#macos)).
 
 ## Installation
 
@@ -58,5 +62,37 @@ Build table:
 | FreeBSD | 14.2       | 3.24.0<br>3.25.0<br>3.25.1<br>3.26.0<br>3.27.0<br>3.27.1<br>3.28.0<br>3.28.1 | /usr/local     | tls, 64-bit only |
 | FreeBSD | 14.3       | 3.24.0<br>3.25.0<br>3.25.1<br>3.26.0<br>3.27.0<br>3.27.1<br>3.28.0<br>3.28.1 | /usr/local     | tls, 64-bit only |
 | FreeBSD | 15.0       | 3.26.0<br>3.27.0<br>3.27.1<br>3.28.0<br>3.28.1                               | /usr/local     | tls, 64-bit only |
+| macOS   | 26         | 3.28.1 (fork commit `3d5d572e`)                                              | /usr/local     | tls, aarch64     |
+| macOS   | 26         | 3.28.1 (fork commit `3d5d572e`)                                              | /usr/local     | tls, x86_64      |
+
+Tarballs are named `valgrind-<version>-<arch>-<os>-<os-version>.tar.gz` with
+`<arch>` being `x86_64` or `aarch64`.
+
+### macOS
+
+The macOS tarballs are built on the `macos-26` (arm64) and `macos-26-intel`
+(x86_64) GitHub runners from a single pinned commit of the fork's `main` branch
+per release. The fork follows the upstream `master` branch and has no releases,
+so the tarball is labeled with the latest upstream Valgrind version built in
+this project plus the first 8 characters of the fork commit:
+`valgrind-<version>_<sha8>-<arch>-macos-<major>.tar.gz`, for example
+`valgrind-3.28.1_3d5d572e-aarch64-macos-26.tar.gz`.
+
+| label            | fork commit                                | `valgrind --version`          |
+| ---------------- | ------------------------------------------ | ----------------------------- |
+| 3.28.1\_3d5d572e | `3d5d572ebb82cdf3de5e77241fa0c0da2a9ddc00` | `valgrind-3.29.0.GIT-lbmacos` |
+
+Note that `valgrind --version` reports the version of the fork's source tree,
+which is ahead of the label because the fork merges upstream `master`.
+
+To install for example on a `macos-26` runner:
+
+```yaml
+- name: Download and install Valgrind
+  run: |
+      wget https://github.com/gungraun/valgrind-builder/releases/download/v3.28.1-2/valgrind-3.28.1_3d5d572e-aarch64-macos-26.tar.gz
+      sudo tar xzf valgrind-3.28.1_3d5d572e-aarch64-macos-26.tar.gz -C /
+```
 
 [setup-gungraun]: https://github.com/gungraun/setup-gungraun
+[valgrind-macos]: https://github.com/LouisBrunner/valgrind-macos

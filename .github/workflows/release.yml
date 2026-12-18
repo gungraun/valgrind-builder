@@ -1,5 +1,5 @@
 # spell-checker: ignore androideabi taiki binutils riscv dtolnay pipefail armv gungraun destdir
-# spell-checker: ignore realpath
+# spell-checker: ignore realpath sysctl ncpu
 name: Release
 
 on:
@@ -217,5 +217,93 @@ jobs:
         if: env.CHECK == 'success'
         run: gh release upload "${{ needs.release.outputs.version }}" "${{ env.ARCHIVE_NAME }}" "${{ env.ARCHIVE_SUM }}"
         working-directory: archive
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build_macos:
+    name: Build artifacts
+    needs: ["release"]
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-26
+          - macos-26-intel
+        # Keep in sync with the defaults in build_valgrind_macos.sh
+        valgrind:
+          - "3.28.1"
+        fork_sha:
+          - "3d5d572ebb82cdf3de5e77241fa0c0da2a9ddc00"
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare
+        run: |
+          mkdir -p build/root build/archive
+
+          case "$(uname -m)" in
+          arm64) arch="aarch64" ;;
+          x86_64) arch="x86_64" ;;
+          *)
+            echo "Unknown architecture: $(uname -m)"
+            exit 1
+            ;;
+          esac
+          os="macos-$(sw_vers -productVersion | cut -d. -f1)"
+          sha8="$(echo "${{ matrix.fork_sha }}" | cut -c1-8)"
+
+          build_output="$(realpath build/root)"
+          archive_dir="$(realpath build/archive)"
+          archive_name="valgrind-${{ matrix.valgrind }}_${sha8}-${arch}-${os}.tar.gz"
+          archive_sum="${archive_name}.sha256"
+
+          {
+            echo "BUILD_OUTPUT=${build_output}"
+            echo "ARCHIVE_DIR=${archive_dir}"
+            echo "ARCHIVE_NAME=${archive_name}"
+            echo "ARCHIVE_SUM=${archive_sum}"
+          } >> "$GITHUB_ENV"
+      - name: Check if archive already exists
+        run: |
+          set -o pipefail
+
+          if gh release view ${{ needs.release.outputs.version }} --json assets | jq -e --arg name "${{ env.ARCHIVE_NAME }}" '.assets[] | select(.name == $name)'; then
+            echo "Check: archive '${{ env.ARCHIVE_NAME }}' already exists for this version '${{ needs.release.outputs.version }}'"
+            echo "CHECK=failure" >> $GITHUB_ENV
+          else
+            echo "CHECK=success" >> $GITHUB_ENV
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build valgrind
+        if: env.CHECK == 'success'
+        run: ./build_valgrind_macos.sh "${{ matrix.valgrind }}" "${{ matrix.fork_sha }}"
+      - name: Create archive
+        if: env.CHECK == 'success'
+        run: |
+          set -eux
+
+          build_output="${{ env.BUILD_OUTPUT }}"
+          archive_dir="${{ env.ARCHIVE_DIR }}"
+          archive_name="${{ env.ARCHIVE_NAME }}"
+          archive_sum="${{ env.ARCHIVE_SUM }}"
+
+          cd build/valgrind-"${{ matrix.valgrind }}"
+          make -j"$(sysctl -n hw.ncpu)" install BUILD_DOCS=none DESTDIR="${build_output}"
+
+          rm -rvf "${build_output}/usr/local/share/"{man,doc}
+
+          cd "${archive_dir}"
+          # Don't add macOS metadata files (._*) to the archive
+          COPYFILE_DISABLE=1 tar czf "${archive_name}" -C "${build_output}" usr/
+          shasum -a 256 "$archive_name" > "$archive_sum"
+
+          du -h "${archive_name}"
+          tar tzf "${archive_name}"
+      - name: Upload archive
+        if: env.CHECK == 'success'
+        run: gh release upload "${{ needs.release.outputs.version }}" "${{ env.ARCHIVE_NAME }}" "${{ env.ARCHIVE_SUM }}"
+        working-directory: "${{ env.ARCHIVE_DIR }}"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
