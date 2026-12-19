@@ -23,7 +23,7 @@ Installation: Download the tarball of a valgrind-builder release and extract it
 in the root directory. Do not install somewhere else. Valgrind doesn't like it
 to be installed in other places than the `--prefix` directory.
 
-For example to install the valgrind-builder release (here `v3.28.1-1`) for
+For example to install the valgrind-builder release (here `v3.28.1-2`) for
 Valgrind `3.28.1` on a `ubuntu-26.04` runner in a github workflow
 
 ```yaml

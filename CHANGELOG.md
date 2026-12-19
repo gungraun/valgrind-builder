@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [3.28.1-2] - 2026-12-19
+
 ### Added
 
 - ([#10]) Add macOS builds for `macos-26` (`aarch64`) and `macos-26-intel`
