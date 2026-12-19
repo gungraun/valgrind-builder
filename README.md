@@ -29,7 +29,7 @@ Valgrind `3.28.1` on a `ubuntu-26.04` runner in a github workflow
 ```yaml
 - name: Download and install Valgrind
   run: |
-      wget https://github.com/gungraun/valgrind-builder/releases/download/v3.28.1-1/valgrind-3.28.1-x86_64-ubuntu-26.04.tar.gz
+      wget https://github.com/gungraun/valgrind-builder/releases/download/v3.28.1-2/valgrind-3.28.1-x86_64-ubuntu-26.04.tar.gz
       sudo tar xzf valgrind-3.28.1-x86_64-ubuntu-26.04.tar.gz -C /
       sudo apt-get update && sudo apt-get install --assume-yes --no-install-recommends libc6-dbg
 ```
