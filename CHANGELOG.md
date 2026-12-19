@@ -15,6 +15,22 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- ([#10]) Add macOS builds for `macos-26` (`aarch64`) and `macos-26-intel`
+  (`x86_64`) built from the [LouisBrunner/valgrind-macos][valgrind-macos] fork
+  commit `3d5d572ebb82cdf3de5e77241fa0c0da2a9ddc00`, labeled `3.28.1_3d5d572e`
+  (`valgrind --version` reports `3.29.0.GIT-lbmacos`)
+
+### Changed
+
+- ([#10]) Archives pack only the install prefix (`usr/` on Linux, `usr/local/`
+  on FreeBSD and macOS) with entries owned by root, so `sudo tar xzf … -C /` no
+  longer touches `/usr` (read-only under SIP on macOS) or hands the prefix
+  directories to the build user
+
+[#10]: https://github.com/gungraun/valgrind-builder/pull/10
+
 ## [3.28.1-1] - 2026-12-14
 
 ### Changed
@@ -63,3 +79,5 @@ version number of valgrind with a suffix indicating the valgrind-builder build.
 ### Added
 
 - Initial release
+
+[valgrind-macos]: https://github.com/LouisBrunner/valgrind-macos

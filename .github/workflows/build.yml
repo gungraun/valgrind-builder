@@ -1,0 +1,174 @@
+# spell-checker: ignore gungraun
+#
+# The build matrices of all targets, called by build_and_test.yml (build,
+# package and smoke-test) and release.yml (build, package and upload). The job
+# steps live in ci/ci.sh.
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: >-
+          The release tag to upload the archives to. If empty, the archives are
+          smoke-tested instead.
+        type: string
+        default: ""
+
+env:
+  RELEASE: ${{ inputs.release }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  ubuntu:
+    name: Ubuntu
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-22.04
+          - ubuntu-24.04
+          - ubuntu-26.04
+        valgrind:
+          - "3.24.0"
+          - "3.25.0"
+          - "3.25.1"
+          - "3.26.0"
+          - "3.27.0"
+          - "3.27.1"
+          - "3.28.0"
+          - "3.28.1"
+
+    runs-on: ${{ matrix.os }}
+    env:
+      VALGRIND_VERSION: ${{ matrix.valgrind }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check if the archive already exists
+        id: check
+        if: inputs.release != ''
+        run: ci/ci.sh asset-exists
+      - name: Install prerequisites
+        if: steps.check.outputs.exists != 'true'
+        run: ci/ci.sh prepare
+      - name: Build valgrind
+        if: steps.check.outputs.exists != 'true'
+        run: ci/ci.sh build
+      - name: Create archive
+        if: steps.check.outputs.exists != 'true'
+        run: ci/ci.sh package
+      - name: Run and test valgrind
+        if: inputs.release == ''
+        run: ci/ci.sh smoke-test
+      - name: Upload archive
+        if: inputs.release != '' && steps.check.outputs.exists != 'true'
+        run: ci/ci.sh upload
+
+  freebsd:
+    name: FreeBSD
+    strategy:
+      fail-fast: false
+      matrix:
+        freebsd:
+          - "14.0"
+          - "14.1"
+          - "14.2"
+          - "14.3"
+          - "15.0"
+        valgrind:
+          - "3.24.0"
+          - "3.25.0"
+          - "3.25.1"
+          - "3.26.0"
+          - "3.27.0"
+          - "3.27.1"
+          - "3.28.0"
+          - "3.28.1"
+
+        exclude:
+          - freebsd: "15.0"
+            valgrind: "3.24.0"
+          - freebsd: "15.0"
+            valgrind: "3.25.0"
+          - freebsd: "15.0"
+            valgrind: "3.25.1"
+
+    runs-on: ubuntu-latest
+    env:
+      VALGRIND_VERSION: ${{ matrix.valgrind }}
+      # The asset check and upload run on the Linux host
+      OS_LABEL: freebsd-${{ matrix.freebsd }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check if the archive already exists
+        id: check
+        if: inputs.release != ''
+        run: ci/ci.sh asset-exists
+      - name: Build, package and test valgrind
+        if: steps.check.outputs.exists != 'true'
+        uses: cross-platform-actions/action@v1.8.0
+        with:
+          environment_variables: VALGRIND_VERSION OS_LABEL RELEASE
+          operating_system: freebsd
+          architecture: x86-64
+          version: ${{ matrix.freebsd }}
+          shell: bash
+          memory: 8G
+          cpu_count: 4
+          # Only a release needs the archive synced back
+          sync_files: ${{ inputs.release != '' && 'true' || 'runner-to-vm' }}
+          run: |
+            set -eux
+
+            ci/ci.sh prepare
+            ci/ci.sh build
+            ci/ci.sh package
+            if [ -z "$RELEASE" ]; then
+              ci/ci.sh smoke-test
+            fi
+
+            # Speeds up the sync of dist/ back to the host
+            rm -rf build
+      - name: Upload archive
+        if: inputs.release != '' && steps.check.outputs.exists != 'true'
+        run: ci/ci.sh upload
+
+  macos:
+    name: macOS
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-26
+          - macos-26-intel
+        # Keep in sync with the defaults in build_valgrind_macos.sh
+        valgrind:
+          - "3.28.1"
+        fork_sha:
+          - "3d5d572ebb82cdf3de5e77241fa0c0da2a9ddc00"
+
+    runs-on: ${{ matrix.os }}
+    env:
+      VALGRIND_VERSION: ${{ matrix.valgrind }}
+      FORK_SHA: ${{ matrix.fork_sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check if the archive already exists
+        id: check
+        if: inputs.release != ''
+        run: ci/ci.sh asset-exists
+      - name: Install prerequisites
+        if: steps.check.outputs.exists != 'true'
+        run: ci/ci.sh prepare
+      - name: Build valgrind
+        if: steps.check.outputs.exists != 'true'
+        run: ci/ci.sh build
+      - name: Create archive
+        if: steps.check.outputs.exists != 'true'
+        run: ci/ci.sh package
+      - name: Run and test valgrind
+        if: inputs.release == ''
+        run: ci/ci.sh smoke-test
+      - name: Upload archive
+        if: inputs.release != '' && steps.check.outputs.exists != 'true'
+        run: ci/ci.sh upload
