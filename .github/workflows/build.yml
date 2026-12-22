@@ -106,7 +106,7 @@ jobs:
         run: ci/ci.sh asset-exists
       - name: Build, package and test valgrind
         if: steps.check.outputs.exists != 'true'
-        uses: cross-platform-actions/action@v1.8.0
+        uses: cross-platform-actions/action@v1.9.0
         with:
           environment_variables: VALGRIND_VERSION OS_LABEL RELEASE
           operating_system: freebsd
